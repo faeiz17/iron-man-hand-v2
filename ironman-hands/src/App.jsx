@@ -4,23 +4,35 @@ import { OrbitControls } from '@react-three/drei'
 import HandDetection from './components/HandDetection'
 import IronManHands from './components/IronManHands'
 import IronManLab from './components/IronManLab'
+import UIPanel from './components/UIPanel'
+import MassiveBlast from './components/MassiveBlast'
 import './App.css'
 
 function App() {
   const videoRef = useRef()
   const canvasRef = useRef()
   const [handData, setHandData] = useState({ 
-    leftHand: { visible: false, isFist: false, position: [0, 0, 0] },
-    rightHand: { visible: false, isFist: false, position: [0, 0, 0] }
+    leftHand: { visible: false, gesture: 'open', position: [0, 0, 0], confidence: 0 },
+    rightHand: { visible: false, gesture: 'open', position: [0, 0, 0], confidence: 0 },
+    isCrossedForearms: false
   })
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState(null)
+  const [suitColor, setSuitColor] = useState('mark50')
+  const [isPowered, setIsPowered] = useState(false)
 
   useEffect(() => {
-    // Add some debugging
     console.log('App component mounted')
-    setTimeout(() => setIsLoading(false), 2000) // Remove loading after 2 seconds
+    setTimeout(() => setIsLoading(false), 2000)
   }, [])
+
+  // Check if hands are visible for power indicator
+  useEffect(() => {
+    const hasBothHands = handData.leftHand.visible && handData.rightHand.visible
+    const hasGesture = (handData.leftHand.gesture === 'open' || handData.leftHand.gesture === 'fist') ||
+                       (handData.rightHand.gesture === 'open' || handData.rightHand.gesture === 'fist')
+    setIsPowered(hasBothHands && hasGesture)
+  }, [handData])
 
   return (
     <div className="app">
@@ -33,10 +45,10 @@ function App() {
         playsInline
         style={{
           position: 'absolute',
-          top: '20px',
+          top: '380px',
           right: '20px',
-          width: '300px',
-          height: '225px',
+          width: '280px',
+          height: '210px',
           objectFit: 'cover',
           zIndex: 10,
           border: '3px solid #00BFFF',
@@ -53,12 +65,12 @@ function App() {
           left: 0,
           width: '100%',
           height: '100%',
-          pointerEvents: 'none',
+          pointerEvents: 'auto',
           zIndex: 2
         }}
         camera={{ position: [0, 0, 5], fov: 75 }}
         onCreated={({ gl }) => {
-          gl.setClearColor('#000000', 0)  // Transparent background so we can see the lab
+          gl.setClearColor('#000000', 0)
           console.log('Canvas created successfully')
         }}
       >
@@ -67,7 +79,11 @@ function App() {
           <pointLight position={[10, 10, 10]} intensity={1} />
           <pointLight position={[-10, 5, 5]} intensity={0.6} color="#00BFFF" />
           <IronManLab />
-          <IronManHands handData={handData} />
+          <IronManHands handData={handData} suitColor={suitColor} />
+          <MassiveBlast 
+            active={handData.isCrossedForearms} 
+            position={[0, 0, 0]}
+          />
         </Suspense>
       </Canvas>
 
@@ -76,15 +92,47 @@ function App() {
         onHandData={setHandData}
       />
 
-      <div className="instructions">
-        <h3>Iron Man Lab Experience</h3>
-        <ul>
-          <li>Make fists to see Iron Man hands</li>
-          <li>Open hands to fire repulsors!</li>
-          <li>Your webcam appears in top-right corner</li>
-          <li>Allow camera access when prompted</li>
-        </ul>
-      </div>
+      {/* UI Control Panel */}
+      <UIPanel 
+        handData={handData}
+        suitColor={suitColor}
+        onSuitColorChange={setSuitColor}
+        isPowered={isPowered}
+      />
+
+
+      {/* Loading indicator */}
+      {isLoading && (
+        <div className="loading">
+          <div className="loading-spinner"></div>
+          <p>Initializing Iron Man Lab...</p>
+        </div>
+      )}
+
+      {/* Error message */}
+      {error && (
+        <div className="error-message">
+          <p>⚠️ {error}</p>
+        </div>
+      )}
+
+      {/* Crossed Forearms Indicator */}
+      {handData.isCrossedForearms && (
+        <div style={{
+          position: 'fixed',
+          top: '50%',
+          left: '50%',
+          transform: 'translate(-50%, -50%)',
+          fontSize: '48px',
+          fontWeight: 'bold',
+          color: '#FF0000',
+          textShadow: '0 0 20px #FF0000, 0 0 40px #FF6600',
+          zIndex: 999,
+          pointerEvents: 'none',
+          animation: 'pulse 0.5s'
+        }}>
+        </div>
+      )}
     </div>
   )
 }
